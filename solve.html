@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Решение варианта ОГЭ</title>
+  <style>
+    :root {
+      --canvas: #f7f7f5;
+      --surface: #ffffff;
+      --surface-muted: #f2f2ef;
+      --ink: #18181b;
+      --ink-2: #52525b;
+      --ink-3: #71717a;
+      --border: rgba(24, 24, 27, 0.10);
+      --border-strong: rgba(24, 24, 27, 0.18);
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --accent-soft: rgba(29, 78, 216, 0.08);
+      --ok: #15803d;
+      --ok-soft: rgba(21, 128, 61, 0.09);
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 10px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .left-nav {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title-text {
+      font-size: 15px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .right-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .timer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 8px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .timer-pill button {
+      background: none;
+      border: none;
+      padding: 2px;
+      cursor: pointer;
+      color: var(--ink-2);
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .timer-pill button:hover { color: var(--ink); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    .btn:hover { background: var(--surface-muted); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn svg, .timer-pill svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .layout {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .exam-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .paper-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+    }
+
+    .part-banner {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-2);
+      padding: 8px 4px 2px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .context-body {
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+
+    .context-body img, .task-content img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 10px auto;
+    }
+
+    .task-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      scroll-margin-top: 76px;
+    }
+
+    .task-card.answered {
+      border-color: rgba(21, 128, 61, 0.28);
+    }
+
+    .task-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .task-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .task-num-box {
+      display: inline-grid;
+      place-items: center;
+      min-width: 28px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 6px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .task-card.answered .task-num-box {
+      background: var(--ok-soft);
+      border-color: rgba(21, 128, 61, 0.25);
+      color: var(--ok);
+    }
+
+    .fipi-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    .task-content {
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 16.5px;
+      line-height: 1.52;
+    }
+
+    .task-content table, .variants-area table {
+      border-collapse: collapse;
+      margin: 10px 0;
+    }
+
+    .task-content td, .task-content th {
+      padding: 4px 8px;
+    }
+
+    .variants-area {
+      margin-top: 10px;
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 16px;
+    }
+
+    .answer-input-row {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .answer-input-row label {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-2);
+    }
+
+    .answer-input {
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font-size: 15px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      width: 220px;
+      max-width: 100%;
+      color: var(--ink);
+      background: var(--surface);
+    }
+
+    .answer-input:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+      border-color: var(--accent);
+    }
+
+    .notes-area {
+      width: 100%;
+      min-height: 76px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      resize: vertical;
+      margin-top: 12px;
+    }
+
+    /* Sticky Sidebar Blank */
+    .blank-panel {
+      position: sticky;
+      top: 76px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .blank-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+
+    .blank-head h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 500;
+    }
+
+    .blank-progress {
+      font-size: 13px;
+      color: var(--ink-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .blank-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 58vh;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .blank-row {
+      display: grid;
+      grid-template-columns: 32px 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .blank-num {
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--ink-2);
+      font-size: 13px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .blank-num.filled {
+      background: var(--ok-soft);
+      border-color: rgba(21, 128, 61, 0.25);
+      color: var(--ok);
+    }
+
+    .blank-cell-input {
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13.5px;
+      width: 100%;
+    }
+
+    .blank-cell-input:focus {
+      outline: 2px solid var(--accent);
+      border-color: var(--accent);
+    }
+
+    .blank-actions {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .blank-actions .btn {
+      width: 100%;
+      justify-content: center;
+    }
+
+    /* Reference Drawer */
+    .drawer-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(24, 24, 27, 0.35);
+      justify-content: center;
+      align-items: flex-start;
+      padding: 32px 16px;
+      overflow-y: auto;
+    }
+
+    .drawer-backdrop.open { display: flex; }
+
+    .drawer-box {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      max-width: 860px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+    }
+
+    .drawer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .drawer-top h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 500;
+    }
+
+    /* Styles copied cleanly for injected ref-materials */
+    .ref-materials h2 { display: none; }
+    .ref-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; font-size: 13.5px; }
+    .ref-col h3 { margin: 0 0 8px; font-size: 14.5px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+    .ref-col ul { margin: 0 0 10px; padding-left: 16px; }
+    .ref-col li { margin-bottom: 6px; }
+    .ref-sub { font-weight: 500; margin: 10px 0 6px; text-align: center; font-size: 13px; }
+    .ref-sq-table, .ref-trig-table { width: 100%; border-collapse: collapse; font-size: 11.5px; text-align: center; }
+    .ref-sq-table th, .ref-sq-table td, .ref-trig-table th, .ref-trig-table td { border: 1px solid var(--border-strong); padding: 2px 4px; }
+    .ref-sq-table th, .ref-trig-table th { background: var(--surface-muted); }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .blank-panel { position: static; }
+      .ref-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="left-nav">
+        <a class="btn" href="/">
+          <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+          Варианты
+        </a>
+        <div class="title-text" id="variantTitle">Загрузка варианта…</div>
+      </div>
+
+      <div class="right-tools">
+        <div class="timer-pill" title="Экзаменационное время: 3 часа 55 минут">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span id="timerDisplay">03:55:00</span>
+          <button onclick="toggleTimer()" id="timerBtn" title="Старт / Пауза">
+            <svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          </button>
+          <button onclick="resetTimer()" title="Сбросить таймер">
+            <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          </button>
+        </div>
+
+        <button class="btn" onclick="toggleRef(true)">
+          <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          Справочные материалы
+        </button>
+
+        <a class="btn" id="downloadLink" href="#" download>
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+          Скачать HTML
+        </a>
+
+        <a class="btn" id="printLink" href="#" target="_blank">
+          <svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+          Печать
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <main class="exam-col" id="examCol"></main>
+
+    <aside class="blank-panel">
+      <div class="blank-head">
+        <h2>Бланк ответов № 1</h2>
+        <span class="blank-progress" id="progressText">0 / 19</span>
+      </div>
+      <div class="blank-grid" id="blankGrid"></div>
+      <div class="blank-actions">
+        <button class="btn btn-primary" onclick="exportAnswers()">Сохранить ответы (TXT)</button>
+        <button class="btn" onclick="clearAnswers()">Очистить ответы</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="drawer-backdrop" id="refDrawer" onclick="if(event.target===this) toggleRef(false)">
+    <div class="drawer-box">
+      <div class="drawer-top">
+        <h2>Справочные материалы ОГЭ</h2>
+        <button class="btn" onclick="toggleRef(false)">Закрыть</button>
+      </div>
+      <div id="refContent"></div>
+    </div>
+  </div>
+
+  <script>
+    const filename = decodeURIComponent(location.pathname.split('/solve/')[1] || 'variant_1.html');
+    const storageKey = 'oge_answers_' + filename;
+    let saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
+
+    document.getElementById('downloadLink').href = '/api/download/' + filename;
+    document.getElementById('printLink').href = '/variants/' + filename;
+
+    function rewriteImages(root) {
+      root.querySelectorAll('img').forEach(img => {
+        const src = img.getAttribute('src') || '';
+        if (src.startsWith('./images/')) {
+          img.setAttribute('src', '/variants/' + src.slice(2));
+        }
+      });
+    }
+
+    function saveState() {
+      localStorage.setItem(storageKey, JSON.stringify(saved));
+      updateBlankStatus();
+    }
+
+    function updateBlankStatus() {
+      let count = 0;
+      for (let i = 1; i <= 19; i++) {
+        const val = (saved['q' + i] || '').trim();
+        const filled = val.length > 0;
+        if (filled) count++;
+        const numBtn = document.getElementById('bnum-' + i);
+        const card = document.getElementById('task-' + i);
+        if (numBtn) numBtn.classList.toggle('filled', filled);
+        if (card) card.classList.toggle('answered', filled);
+      }
+      document.getElementById('progressText').textContent = `${count} / 19`;
+    }
+
+    function setAnswer(num, val, source) {
+      saved['q' + num] = val;
+      if (source !== 'card') {
+        const inp = document.getElementById('ans-' + num);
+        if (inp) inp.value = val;
+      }
+      if (source !== 'blank') {
+        const binp = document.getElementById('bans-' + num);
+        if (binp) binp.value = val;
+      }
+      saveState();
+    }
+
+    async function init() {
+      const res = await fetch('/variants/' + filename);
+      if (!res.ok) {
+        document.getElementById('examCol').innerHTML = '<div class="paper-card">Вариант не найден.</div>';
+        return;
+      }
+      const html = await res.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      rewriteImages(doc.body);
+
+      const meta = doc.querySelector('.variant-meta')?.textContent || filename;
+      document.getElementById('variantTitle').textContent = meta;
+
+      const refEl = doc.querySelector('.ref-materials');
+      if (refEl) {
+        document.getElementById('refContent').innerHTML = refEl.outerHTML;
+      } else {
+        document.getElementById('refContent').innerHTML = '<p>Для этого варианта справочные материалы не вложены. Сгенерируйте новый вариант.</p>';
+      }
+
+      const examCol = document.getElementById('examCol');
+      const blankGrid = document.getElementById('blankGrid');
+
+      const part1Banner = document.createElement('div');
+      part1Banner.className = 'part-banner';
+      part1Banner.textContent = 'Часть 1 · Задания с кратким ответом (1–19)';
+      examCol.appendChild(part1Banner);
+
+      const ctx = doc.querySelector('.context-block');
+      if (ctx) {
+        const ctxCard = document.createElement('section');
+        ctxCard.className = 'paper-card context-body';
+        ctxCard.innerHTML = ctx.innerHTML;
+        examCol.appendChild(ctxCard);
+      }
+
+      const tasks = doc.querySelectorAll('.task');
+      let part2Added = false;
+
+      tasks.forEach((taskEl, idx) => {
+        const num = idx + 1;
+        if (num === 20 && !part2Added) {
+          part2Added = true;
+          const b2 = document.createElement('div');
+          b2.className = 'part-banner';
+          b2.textContent = 'Часть 2 · Задания с развёрнутым ответом (20–25)';
+          examCol.appendChild(b2);
+        }
+
+        const fipiId = taskEl.querySelector('.fipi-id')?.textContent || '';
+        const bodyHtml = taskEl.querySelector('.task-body')?.innerHTML || '';
+        const variantsHtml = taskEl.querySelector('.variants-block')?.innerHTML || '';
+
+        const card = document.createElement('article');
+        card.className = 'task-card';
+        card.id = 'task-' + num;
+
+        let inputBlock = '';
+        if (num <= 19) {
+          const val = (saved['q' + num] || '').replace(/"/g, '&quot;');
+          inputBlock = `
+            <div class="answer-input-row">
+              <label for="ans-${num}">Ответ:</label>
+              <input class="answer-input" id="ans-${num}" type="text" value="${val}"
+                placeholder="Введите ответ"
+                oninput="setAnswer(${num}, this.value, 'card')">
+            </div>`;
+        } else {
+          const noteVal = saved['note' + num] || '';
+          inputBlock = `
+            <textarea class="notes-area" placeholder="Черновик решения задания №${num}…"
+              oninput="saved['note${num}']=this.value; saveState();">${noteVal}</textarea>`;
+        }
+
+        card.innerHTML = `
+          <div class="task-top">
+            <div class="task-badge"><span class="task-num-box">${num}</span> Задание № ${num}</div>
+            <span class="fipi-tag">${fipiId}</span>
+          </div>
+          <div class="task-content">${bodyHtml}</div>
+          ${variantsHtml ? `<div class="variants-area">${variantsHtml}</div>` : ''}
+          ${inputBlock}
+        `;
+        examCol.appendChild(card);
+
+        if (num <= 19) {
+          const row = document.createElement('div');
+          row.className = 'blank-row';
+          const val = (saved['q' + num] || '').replace(/"/g, '&quot;');
+          row.innerHTML = `
+            <button class="blank-num" id="bnum-${num}" onclick="document.getElementById('task-${num}').scrollIntoView({behavior:'smooth'})">${num}</button>
+            <input class="blank-cell-input" id="bans-${num}" type="text" value="${val}"
+              oninput="setAnswer(${num}, this.value, 'blank')">
+          `;
+          blankGrid.appendChild(row);
+        }
+      });
+
+      updateBlankStatus();
+    }
+
+    function toggleRef(show) {
+      document.getElementById('refDrawer').classList.toggle('open', show);
+    }
+
+    function exportAnswers() {
+      const lines = [document.getElementById('variantTitle').textContent, ''];
+      for (let i = 1; i <= 19; i++) {
+        lines.push(`${i}. ${saved['q' + i] || '—'}`);
+      }
+      for (let i = 20; i <= 25; i++) {
+        if (saved['note' + i]) {
+          lines.push('', `Задание ${i}:`, saved['note' + i]);
+        }
+      }
+      const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Otveti_' + filename.replace('.html', '.txt');
+      a.click();
+    }
+
+    function clearAnswers() {
+      saved = {};
+      localStorage.removeItem(storageKey);
+      for (let i = 1; i <= 19; i++) {
+        const a = document.getElementById('ans-' + i);
+        const b = document.getElementById('bans-' + i);
+        if (a) a.value = '';
+        if (b) b.value = '';
+      }
+      document.querySelectorAll('.notes-area').forEach(t => t.value = '');
+      updateBlankStatus();
+    }
+
+    // Exam timer (235 minutes = 14100 sec)
+    let remaining = 235 * 60;
+    let timerId = null;
+
+    function renderTimer() {
+      const h = String(Math.floor(remaining / 3600)).padStart(2, '0');
+      const m = String(Math.floor((remaining % 3600) / 60)).padStart(2, '0');
+      const s = String(remaining % 60).padStart(2, '0');
+      document.getElementById('timerDisplay').textContent = `${h}:${m}:${s}`;
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById('timerBtn');
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+        btn.innerHTML = '<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+      } else {
+        timerId = setInterval(() => {
+          if (remaining > 0) {
+            remaining--;
+            renderTimer();
+          }
+        }, 1000);
+        btn.innerHTML = '<svg viewBox="0 0 24 24"><rect width="4" height="16" x="6" y="4"/><rect width="4" height="16" x="14" y="4"/></svg>';
+      }
+    }
+
+    function resetTimer() {
+      if (timerId) toggleTimer();
+      remaining = 235 * 60;
+      renderTimer();
+    }
+
+    init();
+  </script>
+</body>
+</html>
