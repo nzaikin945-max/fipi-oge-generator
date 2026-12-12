@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ОГЭ Математика — Генератор вариантов ФИПИ</title>
+  <style>
+    :root {
+      --canvas: #f7f7f5;
+      --surface: #ffffff;
+      --surface-muted: #f2f2ef;
+      --ink: #18181b;
+      --ink-2: #52525b;
+      --ink-3: #71717a;
+      --border: rgba(24, 24, 27, 0.10);
+      --border-strong: rgba(24, 24, 27, 0.18);
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --danger: #b91c1c;
+      --ok: #15803d;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar { background: var(--surface); border-bottom: 1px solid var(--border); }
+
+    .topbar-inner {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--ink);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title { font-size: 16px; font-weight: 500; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 13px; color: var(--ink-3); }
+
+    .stats-row {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 13px;
+      color: var(--ink-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stats-row strong { color: var(--ink); font-weight: 500; }
+
+    .main { max-width: 920px; margin: 0 auto; padding: 28px 24px 64px; }
+
+    .generator-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .panel-head h1 { margin: 0 0 4px; font-size: 20px; font-weight: 500; letter-spacing: -0.015em; }
+    .panel-head p { margin: 0; color: var(--ink-2); font-size: 14px; max-width: 580px; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .btn svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.65; cursor: wait; }
+
+    .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--border-strong); }
+    .btn-secondary:hover { background: var(--surface-muted); }
+
+    .btn-ghost { background: transparent; color: var(--ink-2); height: 36px; padding: 0 12px; font-size: 13px; }
+    .btn-ghost:hover { background: var(--surface-muted); color: var(--ink); }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      color: var(--ink-2);
+      cursor: pointer;
+      margin-right: auto;
+      user-select: none;
+    }
+
+    .check-label input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+
+    .status-line { margin-top: 12px; font-size: 13.5px; color: var(--accent); min-height: 20px; }
+    .status-line.error { color: var(--danger); }
+    .status-line.ok { color: var(--ok); }
+
+    .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .section-head h2 { margin: 0; font-size: 16px; font-weight: 500; }
+
+    .variant-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .variant-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .variant-info { display: flex; flex-direction: column; gap: 2px; }
+    .variant-name { font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .variant-meta { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+    .variant-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      padding: 36px 24px;
+      text-align: center;
+      color: var(--ink-2);
+      font-size: 14px;
+    }
+
+    @media (max-width: 640px) {
+      .topbar-inner { flex-direction: column; align-items: flex-start; }
+      .main { padding: 20px 16px 48px; }
+      .variant-actions { width: 100%; }
+      .variant-actions .btn { flex: 1; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+            <path d="M9 7h6"/><path d="M9 11h4"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">ОГЭ Математика · Банк ФИПИ</div>
+          <div class="brand-sub">Генератор и тренажёр вариантов (9 класс)</div>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <span>Использовано заданий: <strong id="qCount">0</strong></span>
+        <span>Блоков 1–5: <strong id="zCount">0</strong></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="generator-panel">
+      <div class="panel-head">
+        <h1>Сформировать новый вариант</h1>
+        <p>Мгновенно собирает 25 случайных заданий из базы ФИПИ по спецификации ОГЭ. Можно решать прямо на сайте, скачать автономным HTML-файлом или распечатать в PDF.</p>
+      </div>
+
+      <div class="controls">
+        <button id="genBtn" class="btn btn-primary" onclick="onGenerate()">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          Новый вариант
+        </button>
+
+        <label class="check-label">
+          <input type="checkbox" id="noRepeat" checked>
+          Не повторять уже выпавшие задания
+        </label>
+
+        <button class="btn btn-ghost" onclick="onReset()">
+          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          Сбросить историю
+        </button>
+      </div>
+
+      <div class="status-line" id="status" aria-live="polite"></div>
+    </section>
+
+    <div class="section-head">
+      <h2>Мои варианты</h2>
+    </div>
+
+    <div id="list" class="variant-list"></div>
+  </main>
+
+  <script src="./shared.js"></script>
+  <script>
+    function renderList() {
+      document.getElementById('qCount').textContent = getUsedQids().size;
+      document.getElementById('zCount').textContent = getUsedZids().size;
+
+      const variants = getStoredVariants();
+      const list = document.getElementById('list');
+      if (!variants.length) {
+        list.innerHTML = '<div class="empty-state">Загружаю первый вариант…</div>';
+        return;
+      }
+
+      list.innerHTML = variants.map(v => `
+        <article class="variant-card">
+          <div class="variant-info">
+            <div class="variant-name">Вариант № ${v.variant_num}</div>
+            <div class="variant-meta">Создан: ${v.created_at} · Блок 1–5: ${v.zid} · 25 заданий</div>
+          </div>
+          <div class="variant-actions">
+            <a class="btn btn-primary" href="./solve.html?id=${encodeURIComponent(v.id)}">
+              <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              Решать
+            </a>
+            <button class="btn btn-secondary" onclick="onDownload('${v.id}')">
+              <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+              Скачать HTML
+            </button>
+            <a class="btn btn-secondary" href="./print.html?id=${encodeURIComponent(v.id)}" target="_blank">
+              <svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+              Печать / PDF
+            </a>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    async function onGenerate() {
+      const btn = document.getElementById('genBtn');
+      const status = document.getElementById('status');
+      const avoid = document.getElementById('noRepeat').checked;
+      btn.disabled = true;
+      status.className = 'status-line';
+      status.textContent = 'Собираю вариант из банка ФИПИ…';
+      try {
+        const v = await generateStaticVariant(avoid);
+        status.className = 'status-line ok';
+        status.textContent = `Вариант № ${v.variant_num} готов.`;
+        renderList();
+      } catch (err) {
+        status.className = 'status-line error';
+        status.textContent = 'Ошибка: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function onDownload(id) {
+      const v = getVariantById(id);
+      if (v) await downloadStandaloneVariant(v);
+    }
+
+    function onReset() {
+      resetStaticHistory();
+      document.getElementById('status').className = 'status-line';
+      document.getElementById('status').textContent = 'История использованных заданий сброшена.';
+      renderList();
+    }
+
+    (async () => {
+      if (!getStoredVariants().length) {
+        await onGenerate();
+      } else {
+        renderList();
+      }
+    })();
+  </script>
+</body>
+</html>
