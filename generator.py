@@ -245,6 +245,87 @@ def generate_variant(
     return meta
 
 
+def render_reference_materials() -> str:
+    """Official OGE Mathematics reference materials (Алгебра и Геометрия)."""
+    tens = range(1, 10)
+    units = range(0, 10)
+    rows = []
+    for d in tens:
+        cells = "".join(f"<td>{(d * 10 + u) ** 2}</td>" for u in units)
+        rows.append(f"<tr><th>{d}</th>{cells}</tr>")
+    sq_table = (
+        '<table class="ref-sq-table">'
+        '<tr><th rowspan="2">Десятки</th><th colspan="10">Единицы</th></tr>'
+        '<tr>' + "".join(f"<th>{u}</th>" for u in units) + "</tr>"
+        + "".join(rows)
+        + "</table>"
+    )
+
+    return f"""
+    <div class="ref-materials">
+      <h2>СПРАВОЧНЫЕ МАТЕРИАЛЫ</h2>
+      <div class="ref-grid">
+        <div class="ref-col">
+          <h3>Алгебра</h3>
+          <ul>
+            <li>Формула корней квадратного уравнения <math><mi>a</mi><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mi>b</mi><mi>x</mi><mo>+</mo><mi>c</mi><mo>=</mo><mn>0</mn></math>:
+              <div class="ref-formula">
+                <math display="block"><mi>x</mi><mo>=</mo><mfrac><mrow><mo>−</mo><mi>b</mi><mo>±</mo><msqrt><mi>D</mi></msqrt></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math>, где <math><mi>D</mi><mo>=</mo><msup><mi>b</mi><mn>2</mn></msup><mo>−</mo><mn>4</mn><mi>a</mi><mi>c</mi></math>.
+              </div>
+            </li>
+            <li>Если квадратный трёхчлен <math><mi>a</mi><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mi>b</mi><mi>x</mi><mo>+</mo><mi>c</mi></math> имеет два корня <math><msub><mi>x</mi><mn>1</mn></msub></math> и <math><msub><mi>x</mi><mn>2</mn></msub></math>, то
+              <math display="block"><mi>a</mi><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mi>b</mi><mi>x</mi><mo>+</mo><mi>c</mi><mo>=</mo><mi>a</mi><mo>(</mo><mi>x</mi><mo>−</mo><msub><mi>x</mi><mn>1</mn></msub><mo>)</mo><mo>(</mo><mi>x</mi><mo>−</mo><msub><mi>x</mi><mn>2</mn></msub><mo>)</mo></math>.
+            </li>
+            <li>Формула <math><mi>n</mi></math>-го члена арифметической прогрессии (<math><msub><mi>a</mi><mi>n</mi></msub></math>), первый член которой равен <math><msub><mi>a</mi><mn>1</mn></msub></math> и разность равна <math><mi>d</mi></math>:
+              <math display="block"><msub><mi>a</mi><mi>n</mi></msub><mo>=</mo><msub><mi>a</mi><mn>1</mn></msub><mo>+</mo><mi>d</mi><mo>(</mo><mi>n</mi><mo>−</mo><mn>1</mn><mo>)</mo></math>.
+            </li>
+            <li>Формула суммы первых <math><mi>n</mi></math> членов арифметической прогрессии:
+              <math display="block"><msub><mi>S</mi><mi>n</mi></msub><mo>=</mo><mfrac><mrow><mo>(</mo><msub><mi>a</mi><mn>1</mn></msub><mo>+</mo><msub><mi>a</mi><mi>n</mi></msub><mo>)</mo><mi>n</mi></mrow><mn>2</mn></mfrac></math>.
+            </li>
+            <li>Формула <math><mi>n</mi></math>-го члена геометрической прогрессии (<math><msub><mi>b</mi><mi>n</mi></msub></math>), первый член которой равен <math><msub><mi>b</mi><mn>1</mn></msub></math>, а знаменатель равен <math><mi>q</mi></math>:
+              <math display="block"><msub><mi>b</mi><mi>n</mi></msub><mo>=</mo><msub><mi>b</mi><mn>1</mn></msub><mo>⋅</mo><msup><mi>q</mi><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow></msup></math>.
+            </li>
+            <li>Формула суммы первых <math><mi>n</mi></math> членов геометрической прогрессии:
+              <math display="block"><msub><mi>S</mi><mi>n</mi></msub><mo>=</mo><mfrac><mrow><mo>(</mo><msup><mi>q</mi><mi>n</mi></msup><mo>−</mo><mn>1</mn><mo>)</mo><msub><mi>b</mi><mn>1</mn></msub></mrow><mrow><mi>q</mi><mo>−</mo><mn>1</mn></mrow></mfrac></math>.
+            </li>
+          </ul>
+          <div class="ref-sub">Таблица квадратов двузначных чисел</div>
+          {sq_table}
+        </div>
+
+        <div class="ref-col">
+          <h3>Геометрия</h3>
+          <ul>
+            <li>Средняя линия треугольника параллельна одной из его сторон и равна половине этой стороны.</li>
+            <li>Средняя линия трапеции параллельна основаниям и равна их полусумме.</li>
+            <li>Радиус окружности, описанной около правильного треугольника со стороной <math><mi>a</mi></math>: <math><mi>R</mi><mo>=</mo><mfrac><msqrt><mn>3</mn></msqrt><mn>3</mn></mfrac><mi>a</mi></math>.</li>
+            <li>Радиус окружности, вписанной в правильный треугольник со стороной <math><mi>a</mi></math>: <math><mi>r</mi><mo>=</mo><mfrac><msqrt><mn>3</mn></msqrt><mn>6</mn></mfrac><mi>a</mi></math>.</li>
+            <li>Длина окружности радиуса <math><mi>R</mi></math>: <math><mi>C</mi><mo>=</mo><mn>2</mn><mi>π</mi><mi>R</mi></math>. Площадь круга радиуса <math><mi>R</mi></math>: <math><mi>S</mi><mo>=</mo><mi>π</mi><msup><mi>R</mi><mn>2</mn></msup></math>.</li>
+            <li>Площадь параллелограмма: <math><mi>S</mi><mo>=</mo><mi>a</mi><mi>h</mi></math>, или <math><mi>S</mi><mo>=</mo><mi>a</mi><mi>b</mi><mi>sin</mi><mi>γ</mi></math>.</li>
+            <li>Площадь треугольника: <math><mi>S</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>a</mi><mi>h</mi></math>, или <math><mi>S</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>a</mi><mi>b</mi><mi>sin</mi><mi>γ</mi></math>.</li>
+            <li>Площадь трапеции: <math><mi>S</mi><mo>=</mo><mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mn>2</mn></mfrac><mo>⋅</mo><mi>h</mi></math>.</li>
+            <li>Площадь ромба: <math><mi>S</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msub><mi>d</mi><mn>1</mn></msub><msub><mi>d</mi><mn>2</mn></msub></math>.</li>
+            <li>Прямоугольный треугольник с катетами <math><mi>a</mi><mo>,</mo><mi>b</mi></math> и гипотенузой <math><mi>c</mi></math>:
+              <math><msup><mi>a</mi><mn>2</mn></msup><mo>+</mo><msup><mi>b</mi><mn>2</mn></msup><mo>=</mo><msup><mi>c</mi><mn>2</mn></msup></math>;
+              <math><mi>sin</mi><mi>α</mi><mo>=</mo><mfrac><mi>a</mi><mi>c</mi></mfrac></math>,
+              <math><mi>cos</mi><mi>α</mi><mo>=</mo><mfrac><mi>b</mi><mi>c</mi></mfrac></math>,
+              <math><mi>tg</mi><mi>α</mi><mo>=</mo><mfrac><mi>a</mi><mi>b</mi></mfrac></math>.
+            </li>
+            <li>Теорема синусов: <math><mfrac><mi>a</mi><mrow><mi>sin</mi><mi>A</mi></mrow></mfrac><mo>=</mo><mfrac><mi>b</mi><mrow><mi>sin</mi><mi>B</mi></mrow></mfrac><mo>=</mo><mfrac><mi>c</mi><mrow><mi>sin</mi><mi>C</mi></mrow></mfrac><mo>=</mo><mn>2</mn><mi>R</mi></math>.</li>
+            <li>Теорема косинусов: <math><msup><mi>a</mi><mn>2</mn></msup><mo>=</mo><msup><mi>b</mi><mn>2</mn></msup><mo>+</mo><msup><mi>c</mi><mn>2</mn></msup><mo>−</mo><mn>2</mn><mi>b</mi><mi>c</mi><mi>cos</mi><mi>A</mi></math>.</li>
+          </ul>
+          <div class="ref-sub">Значения тригонометрических функций</div>
+          <table class="ref-trig-table">
+            <tr><th><i>&alpha;</i></th><th>30&deg;</th><th>45&deg;</th><th>60&deg;</th></tr>
+            <tr><th>sin <i>&alpha;</i></th><td><math><mfrac><mn>1</mn><mn>2</mn></mfrac></math></td><td><math><mfrac><msqrt><mn>2</mn></msqrt><mn>2</mn></mfrac></math></td><td><math><mfrac><msqrt><mn>3</mn></msqrt><mn>2</mn></mfrac></math></td></tr>
+            <tr><th>cos <i>&alpha;</i></th><td><math><mfrac><msqrt><mn>3</mn></msqrt><mn>2</mn></mfrac></math></td><td><math><mfrac><msqrt><mn>2</mn></msqrt><mn>2</mn></mfrac></math></td><td><math><mfrac><mn>1</mn><mn>2</mn></mfrac></math></td></tr>
+            <tr><th>tg <i>&alpha;</i></th><td><math><mfrac><msqrt><mn>3</mn></msqrt><mn>3</mn></mfrac></math></td><td>1</td><td><math><msqrt><mn>3</mn></msqrt></math></td></tr>
+          </table>
+        </div>
+      </div>
+    </div>"""
+
+
 def render_variant_html(
     variant_num: int,
     zid: str,
@@ -403,6 +484,61 @@ def render_variant_html(
       height: 18px;
       margin-left: 6px;
     }}
+    .ref-materials {{
+      border: 1.5px solid var(--border);
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      background: #fff;
+      font-size: 13.5px;
+      page-break-after: always;
+    }}
+    .ref-materials h2 {{
+      margin: 0 0 12px;
+      text-align: center;
+      font-size: 16px;
+      letter-spacing: 0.04em;
+    }}
+    .ref-grid {{
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }}
+    .ref-col h3 {{
+      margin: 0 0 8px;
+      font-size: 14.5px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 3px;
+    }}
+    .ref-col ul {{
+      margin: 0 0 10px;
+      padding-left: 16px;
+    }}
+    .ref-col li {{
+      margin-bottom: 6px;
+    }}
+    .ref-sub {{
+      font-weight: bold;
+      margin: 8px 0 6px;
+      text-align: center;
+      font-size: 13px;
+    }}
+    .ref-sq-table, .ref-trig-table {{
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      text-align: center;
+    }}
+    .ref-sq-table th, .ref-sq-table td,
+    .ref-trig-table th, .ref-trig-table td {{
+      border: 1px solid var(--border);
+      padding: 2px 4px;
+    }}
+    .ref-sq-table th, .ref-trig-table th {{
+      background: var(--bg-soft);
+    }}
+    @media (max-width: 700px) {{
+      .ref-grid {{ grid-template-columns: 1fr; }}
+    }}
     @media print {{
       body {{ background: #fff; padding: 0; }}
       .toolbar {{ display: none; }}
@@ -428,6 +564,8 @@ def render_variant_html(
       <p>Ответы к заданиям 7 и 13 запишите в бланк ответов № 1 в виде одной цифры, которая соответствует номеру правильного ответа. Для остальных заданий части 1 ответом является число или последовательность цифр. Если в ответе получена обыкновенная дробь, обратите её в десятичную.</p>
       <p>Решения заданий части 2 и ответы к ним запишите на бланке ответов № 2. Задания можно выполнять в любом порядке. Текст задания переписывать не надо, необходимо только указать его номер.</p>
     </div>
+
+    {render_reference_materials()}
 
     <div class="part-title">Часть 1</div>
     <div class="part-note">
