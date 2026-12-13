@@ -8,6 +8,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
+from fipi_client import FipiClient
 from generator import (
     BASE_DIR,
     IMAGES_DIR,
@@ -132,6 +133,33 @@ class GeneratorHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True, "variant": meta})
             except Exception as e:
                 self._send_json({"ok": False, "error": str(e)}, status=500)
+        elif path == "/api/check":
+            items = body.get("items", [])
+            client = FipiClient()
+            try:
+                client.init_session()
+            except Exception as e:
+                self._send_json({"ok": False, "error": f"Нет доступа к ФИПИ для проверки: {e}"}, status=502)
+                return
+            results = {}
+            for item in items:
+                num = str(item.get("num", ""))
+                guid = str(item.get("guid", "")).strip()
+                qkind = str(item.get("qkind", "ILI_STD_SHORT"))
+                cboxes = int(item.get("cboxes") or 3)
+                ans = str(item.get("answer", "")).strip()
+                if not ans:
+                    results[num] = "empty"
+                    continue
+                if not guid:
+                    results[num] = "unknown"
+                    continue
+                try:
+                    ok = client.verify_answer(guid, ans, qkind_code=qkind, checkbox_count=cboxes)
+                    results[num] = "correct" if ok is True else ("wrong" if ok is False else "unknown")
+                except Exception:
+                    results[num] = "unknown"
+            self._send_json({"ok": True, "results": results})
         elif path == "/api/reset":
             reset_history()
             self._send_json({"ok": True})

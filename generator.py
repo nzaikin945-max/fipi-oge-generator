@@ -337,7 +337,7 @@ def render_variant_html(
         variants_part = f'<div class="variants-block">{t.variants_html}</div>' if t.variants_html else ""
         answer_line = "" if is_part2 else '<div class="answer-line">Ответ: <span class="answer-box"></span></div>'
         return f"""
-        <div class="task">
+        <div class="task" data-qid="{html_lib.escape(t.qid)}" data-guid="{html_lib.escape(t.guid)}" data-qkind="{html_lib.escape(t.qkind_code)}" data-cboxes="{t.checkbox_count}">
           <div class="task-head">
             <div><span class="task-num">{num}</span></div>
             <span class="fipi-id">ФИПИ ID: {html_lib.escape(t.qid)}</span>

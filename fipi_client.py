@@ -10,6 +10,7 @@ from typing import Dict, List, Optional, Tuple
 BASE_URL = "https://oge.fipi.ru"
 INDEX_URL = f"{BASE_URL}/bank/index.php?proj=DE0E276E497AB3784C3FC4CC20248DC0"
 QUESTIONS_URL = f"{BASE_URL}/bank/questions.php"
+SOLVE_URL = f"{BASE_URL}/bank/solve.php"
 PROJ_ID = "DE0E276E497AB3784C3FC4CC20248DC0"
 
 
@@ -21,6 +22,10 @@ class FipiTask:
     hint: str = ""
     kes: str = ""
     qkind: str = ""
+    qkind_code: str = "ILI_STD_SHORT"
+    guid: str = ""
+    csrf: str = ""
+    checkbox_count: int = 0
     zid: str = ""
     group_num: Optional[int] = None
     image_urls: List[str] = field(default_factory=list)
@@ -88,6 +93,14 @@ class FipiClient:
         total = int(m_cnt.group(1)) if m_cnt else 0
         return total, html
 
+    def fetch_by_qid(self, qid: str) -> Optional[FipiTask]:
+        _, html = self.fetch_page(qid=qid, pagesize=5)
+        tasks = self.parse_questions(html)
+        for t in tasks:
+            if t.qid.upper() == qid.upper():
+                return t
+        return tasks[0] if tasks else None
+
     def fetch_random_page(
         self,
         theme: str = "",
@@ -114,6 +127,51 @@ class FipiClient:
         tasks = self.parse_questions(html, forced_zid=zid)
         return shared_html, shared_imgs, tasks
 
+    def verify_answer(
+        self,
+        guid: str,
+        answer: str,
+        qkind_code: str = "ILI_STD_SHORT",
+        csrf: str = "",
+        checkbox_count: int = 3,
+    ) -> Optional[bool]:
+        """Verify an answer against FIPI's solve.php. Returns True (correct), False (wrong), or None."""
+        if not self.csrf:
+            self.init_session()
+        if not guid:
+            return None
+
+        wire_answer = str(answer).strip()
+        if qkind_code == "ILI_STD_SELECTN":
+            n_boxes = checkbox_count if checkbox_count > 0 else 3
+            if not (len(wire_answer) == n_boxes and set(wire_answer).issubset({"0", "1"}) and "0" in wire_answer):
+                digits = set(re.findall(r"[1-9]", wire_answer))
+                wire_answer = "".join("1" if str(i) in digits else "0" for i in range(1, n_boxes + 1))
+
+        payload = urllib.parse.urlencode(
+            {
+                "guid": guid,
+                "answer": wire_answer,
+                "csrftoken": csrf or self.csrf,
+                "ajax": "1",
+                "proj": PROJ_ID,
+            },
+            encoding="cp1251",
+            errors="ignore",
+        ).encode("ascii")
+
+        req = urllib.request.Request(
+            SOLVE_URL,
+            data=payload,
+            headers={"Referer": QUESTIONS_URL},
+        )
+        resp = self.opener.open(req, timeout=self.timeout).read().decode("cp1251", "ignore").strip()
+        if resp == "3":
+            return True
+        if resp == "2":
+            return False
+        return None
+
     def download_image(self, url: str, dest_dir: str) -> str:
         """Download a FIPI image if not already cached; return local filename."""
         os.makedirs(dest_dir, exist_ok=True)
@@ -128,22 +186,45 @@ class FipiClient:
                 f.write(data)
         return clean_name
 
+    @staticmethod
+    def _extract_balanced_td(chunk: str, class_name: str) -> str:
+        """Extract inner HTML of <td ... class='... class_name ...'> handling nested tables/tds."""
+        open_pat = re.compile(
+            rf"<td\b[^>]*\bclass\s*=\s*['\"][^'\"]*\b{re.escape(class_name)}\b[^'\"]*['\"][^>]*>",
+            re.I | re.S,
+        )
+        m = open_pat.search(chunk)
+        if not m:
+            return ""
+        content_start = m.end()
+        depth = 1
+        for tag in re.finditer(r"<(/?)td\b[^>]*>", chunk[content_start:], re.I):
+            if tag.group(1) == "/":
+                depth -= 1
+                if depth == 0:
+                    return chunk[content_start : content_start + tag.start()]
+            else:
+                depth += 1
+        return chunk[content_start:]
+
     def parse_questions(self, html: str, forced_zid: str = "") -> List[FipiTask]:
         tasks: List[FipiTask] = []
-        # Split by <div class="qblock ..." id='qXXXXXX'>
-        pattern = re.compile(r"<div\s+class=[\"']qblock(?:\s+[^\"']*)?[\"']\s+id=[\"']q([A-F0-9]{6})[\"']>", re.I)
+        pattern = re.compile(
+            r"<div\s+class=[\"'](qblock(?:\s+[^\"']*)?)[\"']\s+id=[\"']q([A-F0-9]{6})[\"']>",
+            re.I,
+        )
         matches = list(pattern.finditer(html))
         for i, m in enumerate(matches):
-            qid = m.group(1)
+            div_classes = m.group(1)
+            qid = m.group(2)
             start = m.start()
             end = matches[i + 1].start() if i + 1 < len(matches) else len(html)
             chunk = html[start:end]
 
-            # Find nearest preceding files_location for ShowPicture(...)
-            fl_matches = list(re.finditer(r"files_location\s*=\s*['\"]([^'\"]+)['\"]", html[:start]))
+            fl_matches = list(re.finditer(r"(?<![a-zA-Z0-9_])files_location\s*=\s*['\"]([^'\"]+)['\"]", html[:start]))
             files_loc = fl_matches[-1].group(1) if fl_matches else ""
 
-            hint_m = re.search(r'<div[^>]+class=["\']hint["\'][^>]*>(.*?)</div>', chunk, re.S)
+            hint_m = re.search(r'<div[^>]+class=["\']hint["\'][^>]*>(.*?)</div>', chunk, re.S | re.I)
             hint = self._strip_tags(hint_m.group(1)).strip() if hint_m else ""
 
             group_num = None
@@ -151,15 +232,27 @@ class FipiClient:
             if gn_m:
                 group_num = int(gn_m.group(1))
 
-            body_m = re.search(r"<TD[^>]+class=['\"]cell_0['\"][^>]*>(.*?)</TD>", chunk, re.S | re.I)
-            raw_body = body_m.group(1) if body_m else ""
+            guid_m = re.search(r'name=["\']guid["\']\s+value=["\']([A-F0-9]+)["\']', chunk, re.I)
+            guid = guid_m.group(1) if guid_m else ""
 
-            var_m = re.search(
-                r"<TD[^>]+class=['\"]varinats-block['\"][^>]*>(.*?)</TD>\s*</TR>",
-                chunk,
-                re.S | re.I,
-            )
-            raw_variants = var_m.group(1) if var_m else ""
+            csrf_m = re.search(r'name=["\']csrftoken["\']\s+value=["\']([a-f0-9]+)["\']', chunk, re.I)
+            csrf = csrf_m.group(1) if csrf_m else self.csrf
+
+            raw_body = self._extract_balanced_td(chunk, "cell_0")
+            raw_variants = self._extract_balanced_td(chunk, "varinats-block")
+
+            if "hide-form" in div_classes.lower():
+                qkind_code = "ILI_STD_FULL"
+            elif re.search(r"<select\b", raw_variants, re.I):
+                qkind_code = "ILI_EXT_ACCORD"
+            elif re.search(r'type\s*=\s*["\']?checkbox', raw_variants, re.I):
+                qkind_code = "ILI_STD_SELECTN"
+            elif re.search(r'type\s*=\s*["\']?radio', raw_variants, re.I):
+                qkind_code = "ILI_STD_SELECTONE"
+            else:
+                qkind_code = "ILI_STD_SHORT"
+
+            checkbox_count = len(re.findall(r'name\s*=\s*["\']test\d+["\']', raw_variants, re.I))
 
             kes_m = re.search(r"КЭС:</td><td[^>]*>(.*?)</td>", chunk, re.S)
             kes = self._strip_tags(kes_m.group(1)).strip() if kes_m else ""
@@ -174,7 +267,7 @@ class FipiClient:
                     zid = zid_m.group(1)
 
             body_html, imgs1 = self._clean_fragment(raw_body, files_loc=files_loc)
-            variants_html, imgs2 = self._clean_variants(raw_variants, files_loc=files_loc)
+            variants_html, imgs2 = self._clean_variants(raw_variants, qkind_code=qkind_code, files_loc=files_loc)
 
             tasks.append(
                 FipiTask(
@@ -184,6 +277,10 @@ class FipiClient:
                     hint=hint,
                     kes=kes,
                     qkind=qkind,
+                    qkind_code=qkind_code,
+                    guid=guid,
+                    csrf=csrf,
+                    checkbox_count=checkbox_count,
                     zid=zid,
                     group_num=group_num,
                     image_urls=imgs1 + imgs2,
@@ -192,45 +289,68 @@ class FipiClient:
         return tasks
 
     def _extract_shared_context(self, html: str) -> Tuple[str, List[str]]:
-        # Shared context for 1-5 appears before the first actual question qblock
-        first_q = re.search(r"<div\s+class=[\"']qblock(?:\s+[^\"']*)?[\"']\s+id=[\"']q[A-F0-9]{6}[\"']", html, re.I)
+        """Extract the shared context block (Tasks 1-5) from the un-ID'd <div class='qblock'>."""
+        first_q = re.search(
+            r"<div\s+class=[\"']qblock(?:\s+[^\"']*)?[\"']\s+id=[\"']q[A-F0-9]{6}[\"']",
+            html,
+            re.I,
+        )
         prefix = html[: first_q.start()] if first_q else html
-        m = re.search(r"(<p[^>]*>.*?Прочитайте внимательно.*)", prefix, re.S | re.I)
-        if not m:
+        qblock_matches = list(re.finditer(r"<div\s+class=[\"']qblock[\"']\s*>", prefix, re.I))
+        if not qblock_matches:
             return "", []
-        fl_matches = list(re.finditer(r"files_location\s*=\s*['\"]([^'\"]+)['\"]", prefix[: m.start()]))
-        files_loc = fl_matches[-1].group(1) if fl_matches else ""
-        raw = m.group(1)
-        # Trim trailing container closing tags if any
-        raw = re.sub(r"</div>\s*$", "", raw.strip(), flags=re.I)
-        return self._clean_fragment(raw, files_loc=files_loc)
 
-    def _clean_variants(self, raw_html: str, files_loc: str = "") -> Tuple[str, List[str]]:
+        block_raw = prefix[qblock_matches[-1].end() :]
+        block_raw = re.sub(r"</div>\s*$", "", block_raw.strip(), flags=re.I)
+
+        fl_m = re.search(r"(?<![a-zA-Z0-9_])files_location\s*=\s*['\"]([^'\"]+)['\"]", block_raw)
+        files_loc = fl_m.group(1) if fl_m else ""
+
+        block_raw = re.sub(r'<div[^>]+class=["\']hint["\'][^>]*>.*?</div>', "", block_raw, flags=re.S | re.I)
+        block_raw = re.sub(
+            r"<script[^>]*>\s*(?:var\s+)?files_location\s*=.*?</script>",
+            "",
+            block_raw,
+            flags=re.S | re.I,
+        )
+        return self._clean_fragment(block_raw, files_loc=files_loc)
+
+    def _clean_variants(self, raw_html: str, qkind_code: str = "", files_loc: str = "") -> Tuple[str, List[str]]:
         if not raw_html:
             return "", []
-        # Skip plain text input boxes (short answer)
-        if 'type=text' in raw_html.lower() or 'type="text"' in raw_html.lower():
+        if qkind_code in ("ILI_STD_SHORT", "ILI_STD_FULL"):
+            return "", []
+        if re.search(r'<input[^>]+type\s*=\s*["\']?text', raw_html, re.I):
             return "", []
         cleaned, imgs = self._clean_fragment(raw_html, files_loc=files_loc)
-        # Remove interactive radio/checkbox inputs and javascript onclicks
         cleaned = re.sub(r"<input[^>]*>", "", cleaned, flags=re.I)
         cleaned = re.sub(r"\s+onclick\s*=\s*(['\"]).*?\1", "", cleaned, flags=re.I | re.S)
-        cleaned = re.sub(r"<select[^>]*>.*?</select>", "<span class='blank-cell'>&nbsp;</span>", cleaned, flags=re.I | re.S)
+        cleaned = re.sub(
+            r"<select[^>]*>.*?</select>",
+            "<span class='blank-cell'>&nbsp;</span>",
+            cleaned,
+            flags=re.I | re.S,
+        )
         return cleaned.strip(), imgs
 
     def _clean_fragment(self, fragment: str, files_loc: str = "") -> Tuple[str, List[str]]:
         imgs: List[str] = []
 
         def repl_showpic(match: re.Match) -> str:
-            fname_raw = match.group(1).strip()
-            rel = f"{files_loc.lstrip('/')}{fname_raw}" if files_loc else fname_raw
-            abs_url = urllib.parse.urljoin(f"{BASE_URL}/", rel)
+            func_suffix = (match.group(1) or "").strip()
+            fname_raw = re.sub(r"\.\s+", ".", match.group(2).strip())
+            if func_suffix.upper().startswith("Q") or fname_raw.lstrip("/").startswith("docs/"):
+                abs_url = urllib.parse.urljoin(f"{BASE_URL}/", fname_raw.lstrip("/"))
+            else:
+                abs_url = urllib.parse.urljoin(f"{BASE_URL}/bank/", f"{files_loc}{fname_raw}")
+            if "loading_spinner" in abs_url.lower():
+                return ""
             imgs.append(abs_url)
             fname = os.path.basename(abs_url.split("?")[0])
             return f'<img src="./images/{fname}" alt="Рисунок ФИПИ">'
 
         out = re.sub(
-            r"<script[^>]*>\s*ShowPicture[A-Za-z]*\(\s*['\"]([^'\"]+)['\"]\s*\)\s*;?\s*</script>",
+            r"<script[^>]*>\s*ShowPicture([A-Za-z0-9_]*)\(\s*['\"]([^'\"]+)['\"](?:\s*,[^)]*)?\)\s*;?\s*</script>",
             repl_showpic,
             fragment,
             flags=re.I | re.S,
@@ -238,15 +358,17 @@ class FipiClient:
 
         def repl_img(match: re.Match) -> str:
             src = match.group(1).strip()
+            if src.startswith("./images/") or src.startswith("data:"):
+                return match.group(0)
+            if "loading_spinner" in src.lower():
+                return ""
             abs_url = urllib.parse.urljoin(f"{BASE_URL}/bank/", src)
             imgs.append(abs_url)
             fname = os.path.basename(abs_url.split("?")[0])
-            return f'<img src="./images/{fname}" alt="Рисунок ФИПИ"'
+            return f'<img src="./images/{fname}" alt="Рисунок ФИПИ">'
 
-        out = re.sub(r"<img[^>]+src=['\"]([^'\"]+)['\"]", repl_img, out, flags=re.I)
-        # Convert <m:math> / <m:...> to standard HTML5 MathML <math> / <...>
+        out = re.sub(r"<img\b[^>]*?\bsrc=['\"]([^'\"]+)['\"][^>]*?>", repl_img, out, flags=re.I)
         out = re.sub(r"<(/?)m:", r"<\1", out)
-        # Strip inline Word/Mso classes & remaining scripts
         out = re.sub(r"<script[^>]*>.*?</script>", "", out, flags=re.I | re.S)
         out = re.sub(r"<a\s+name=['\"]_GoBack['\"]>\s*</a>", "", out, flags=re.I)
         return out.strip(), imgs

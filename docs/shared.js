@@ -1,6 +1,6 @@
-const LS_VARIANTS = 'oge_static_variants_v1';
-const LS_USED_QIDS = 'oge_static_used_qids_v1';
-const LS_USED_ZIDS = 'oge_static_used_zids_v1';
+const LS_VARIANTS = 'oge_static_variants_v2';
+const LS_USED_QIDS = 'oge_static_used_qids_v2';
+const LS_USED_ZIDS = 'oge_static_used_zids_v2';
 
 let _bankCache = null;
 
@@ -31,6 +31,91 @@ function resetStaticHistory() {
 
 function pickRandom(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function normalizeAnswer(raw, qkind) {
+  if (raw == null) return '';
+  let s = String(raw).trim()
+    .replace(/\./g, ',')
+    .replace(/[−–—]/g, '-')
+    .replace(/\s+/g, '');
+  if (qkind === 'ILI_STD_SELECTN') {
+    const digits = s.replace(/[^0-9]/g, '').split('').sort();
+    return [...new Set(digits)].join('');
+  }
+  return s.toLowerCase();
+}
+
+function computeOgeGrade(total, geometry) {
+  if (geometry < 2) {
+    return {
+      grade: 2,
+      note: 'Не набран минимум по геометрии: нужно ≥ 2 баллов из заданий 15–19.',
+    };
+  }
+  if (total < 8) {
+    return {
+      grade: 2,
+      note: 'Для оценки «3» нужно набрать минимум 8 баллов (из них ≥ 2 по геометрии).',
+    };
+  }
+  if (total <= 14) {
+    return {
+      grade: 3,
+      note: 'Порог пройден. Для оценки «4» нужно от 15 баллов.',
+    };
+  }
+  return {
+    grade: 4,
+    note: 'Отличный результат по Части 1. Для оценки «5» нужно ≥ 22 баллов с учётом заданий Части 2.',
+  };
+}
+
+function checkVariantAnswers(variant, savedAnswers) {
+  const results = {};
+  let total = 0;
+  let algebra = 0;
+  let geometry = 0;
+
+  for (let n = 1; n <= 19; n++) {
+    const t = variant.tasks[String(n)];
+    const userRaw = (savedAnswers['q' + n] || '').trim();
+    const expectedRaw = t && t.answer != null ? String(t.answer).trim() : '';
+
+    if (!expectedRaw) {
+      results[n] = { status: 'unknown', user: userRaw, expected: '' };
+      continue;
+    }
+
+    if (!userRaw) {
+      results[n] = { status: 'empty', user: '', expected: expectedRaw };
+      continue;
+    }
+
+    const qkind = (t && t.qkind) || 'ILI_STD_SHORT';
+    const isCorrect = normalizeAnswer(userRaw, qkind) === normalizeAnswer(expectedRaw, qkind);
+    results[n] = {
+      status: isCorrect ? 'correct' : 'wrong',
+      user: userRaw,
+      expected: expectedRaw,
+    };
+
+    if (isCorrect) {
+      total++;
+      if (n <= 14) algebra++;
+      else geometry++;
+    }
+  }
+
+  const gradeInfo = computeOgeGrade(total, geometry);
+  return {
+    results,
+    total,
+    algebra,
+    geometry,
+    grade: gradeInfo.grade,
+    note: gradeInfo.note,
+  };
 }
 
 async function generateStaticVariant(avoidRepeats = true) {
@@ -154,7 +239,25 @@ function renderReferenceMaterialsHtml() {
     </div>`;
 }
 
-function buildKimBodyHtml(variant) {
+function buildAnswerKeyHtml(variant) {
+  const rows = [];
+  for (let n = 1; n <= 19; n++) {
+    const t = variant.tasks[String(n)];
+    const ans = t && t.answer ? t.answer : '—';
+    const qid = t ? t.qid : '';
+    rows.push(`<tr><td>${n}</td><td><strong>${ans}</strong></td><td class="fipi-id">${qid}</td></tr>`);
+  }
+  return `
+    <div class="answers-section">
+      <div class="part-title">Ответы к заданиям Части 1</div>
+      <table class="answers-table">
+        <tr><th>№ задания</th><th>Ответ</th><th>ФИПИ ID</th></tr>
+        ${rows.join('')}
+      </table>
+    </div>`;
+}
+
+function buildKimBodyHtml(variant, includeAnswers = false) {
   const renderTask = (n, isPart2) => {
     const t = variant.tasks[String(n)];
     if (!t) return '';
@@ -199,12 +302,13 @@ function buildKimBodyHtml(variant) {
     <div class="part-title">Часть 2</div>
     <div class="part-note">При выполнении заданий 20–25 используйте БЛАНК ОТВЕТОВ № 2. Сначала укажите номер задания, а затем запишите его решение и ответ.</div>
     ${t2025}
+    ${includeAnswers ? buildAnswerKeyHtml(variant) : ''}
   `;
 }
 
-async function downloadStandaloneVariant(variant) {
+async function downloadStandaloneVariant(variant, includeAnswers = false) {
   const wrapper = document.createElement('div');
-  wrapper.innerHTML = buildKimBodyHtml(variant);
+  wrapper.innerHTML = buildKimBodyHtml(variant, includeAnswers);
 
   const imgs = Array.from(wrapper.querySelectorAll('img'));
   await Promise.all(imgs.map(async img => {
@@ -248,6 +352,9 @@ async function downloadStandaloneVariant(variant) {
     .fipi-id { font-family: monospace; font-size: 11.5px; color: #6b7280; }
     .answer-line { margin-top: 10px; }
     .answer-box { display: inline-block; min-width: 140px; border-bottom: 1.5px solid #1f2937; height: 18px; }
+    .answers-section { page-break-before: always; }
+    .answers-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+    .answers-table th, .answers-table td { border: 1px solid #1f2937; padding: 6px 10px; text-align: center; }
     img { max-width: 100%; height: auto; }
     @media print { body { background: #fff; padding: 0; } .page { padding: 15mm; } }
   </style>

@@ -19,6 +19,8 @@
       --accent-soft: rgba(29, 78, 216, 0.08);
       --ok: #15803d;
       --ok-soft: rgba(21, 128, 61, 0.09);
+      --err: #b91c1c;
+      --err-soft: rgba(185, 28, 28, 0.08);
       --radius: 10px;
     }
 
@@ -125,7 +127,7 @@
 
     .btn-primary:hover { background: var(--accent-hover); }
 
-    .btn svg, .timer-pill svg {
+    .btn svg, .timer-pill svg, .feedback-badge svg {
       width: 16px;
       height: 16px;
       stroke: currentColor;
@@ -133,6 +135,7 @@
       stroke-width: 1.5;
       stroke-linecap: round;
       stroke-linejoin: round;
+      flex-shrink: 0;
     }
 
     .layout {
@@ -151,12 +154,24 @@
       gap: 16px;
     }
 
-    .paper-card {
+    .paper-card, .result-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 20px 24px;
     }
+
+    .result-card { display: none; border-color: var(--border-strong); }
+    .result-card.visible { display: block; }
+    .result-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+    .result-title { font-size: 17px; font-weight: 500; margin: 0; }
+    .grade-pill { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .grade-pill.pass { background: var(--ok-soft); color: var(--ok); }
+    .grade-pill.fail { background: var(--err-soft); color: var(--err); }
+    .result-metrics { display: flex; gap: 20px; flex-wrap: wrap; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; margin-bottom: 10px; }
+    .result-metrics strong { color: var(--ink); font-weight: 500; }
+    .result-note { font-size: 13.5px; color: var(--ink-2); margin: 0 0 14px; }
+    .result-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
     .part-banner {
       font-size: 14px;
@@ -188,8 +203,10 @@
     }
 
     .task-card.answered {
-      border-color: rgba(21, 128, 61, 0.28);
+      border-color: rgba(29, 78, 216, 0.25);
     }
+    .task-card.res-correct { border-color: rgba(21, 128, 61, 0.35); }
+    .task-card.res-wrong { border-color: rgba(185, 28, 28, 0.35); }
 
     .task-top {
       display: flex;
@@ -219,11 +236,8 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .task-card.answered .task-num-box {
-      background: var(--ok-soft);
-      border-color: rgba(21, 128, 61, 0.25);
-      color: var(--ok);
-    }
+    .task-card.res-correct .task-num-box { background: var(--ok-soft); border-color: rgba(21, 128, 61, 0.25); color: var(--ok); }
+    .task-card.res-wrong .task-num-box { background: var(--err-soft); border-color: rgba(185, 28, 28, 0.25); color: var(--err); }
 
     .fipi-tag {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -259,7 +273,24 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      flex-wrap: wrap;
     }
+
+    .feedback-badge {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .feedback-badge.show { display: inline-flex; }
+    .feedback-badge.correct { background: var(--ok-soft); color: var(--ok); }
+    .feedback-badge.wrong { background: var(--err-soft); color: var(--err); }
+    .feedback-badge.empty { background: var(--surface-muted); color: var(--ink-2); }
+    .part2-note { margin-top: 8px; font-size: 12.5px; color: var(--ink-3); }
 
     .answer-input-row label {
       font-size: 13.5px;
@@ -358,10 +389,13 @@
     }
 
     .blank-num.filled {
-      background: var(--ok-soft);
-      border-color: rgba(21, 128, 61, 0.25);
-      color: var(--ok);
+      background: rgba(29, 78, 216, 0.08);
+      border-color: rgba(29, 78, 216, 0.22);
+      color: var(--accent);
     }
+    .blank-num.correct { background: var(--ok-soft); border-color: rgba(21, 128, 61, 0.28); color: var(--ok); }
+    .blank-num.wrong { background: var(--err-soft); border-color: rgba(185, 28, 28, 0.28); color: var(--err); }
+    .blank-num.empty { background: var(--surface-muted); border-color: var(--border); color: var(--ink-3); }
 
     .blank-cell-input {
       height: 30px;
@@ -471,6 +505,11 @@
           </button>
         </div>
 
+        <button class="btn btn-primary" id="topCheckBtn" onclick="runCheck()">
+          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+          Проверить ответы
+        </button>
+
         <button class="btn" onclick="toggleRef(true)">
           <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
           Справочные материалы
@@ -490,7 +529,24 @@
   </header>
 
   <div class="layout">
-    <main class="exam-col" id="examCol"></main>
+    <main class="exam-col" id="examCol">
+      <section class="result-card" id="resultCard" aria-live="polite">
+        <div class="result-top">
+          <h2 class="result-title">Результат проверки (ФИПИ)</h2>
+          <span class="grade-pill" id="gradePill">Оценка: —</span>
+        </div>
+        <div class="result-metrics">
+          <span>Первичный балл (Часть 1): <strong id="scoreTotal">0 / 19</strong></span>
+          <span>Алгебра (1–14): <strong id="scoreAlg">0 / 14</strong></span>
+          <span>Геометрия (15–19): <strong id="scoreGeom">0 / 5</strong></span>
+        </div>
+        <p class="result-note" id="gradeNote"></p>
+        <div class="result-actions">
+          <button class="btn" onclick="hideCheck()">Скрыть проверку</button>
+          <button class="btn" onclick="clearAnswers()">Решить заново</button>
+        </div>
+      </section>
+    </main>
 
     <aside class="blank-panel">
       <div class="blank-head">
@@ -499,7 +555,8 @@
       </div>
       <div class="blank-grid" id="blankGrid"></div>
       <div class="blank-actions">
-        <button class="btn btn-primary" onclick="exportAnswers()">Сохранить ответы (TXT)</button>
+        <button class="btn btn-primary" id="sideCheckBtn" onclick="runCheck()">Проверить ответы</button>
+        <button class="btn" onclick="exportAnswers()">Сохранить ответы (TXT)</button>
         <button class="btn" onclick="clearAnswers()">Очистить ответы</button>
       </div>
     </aside>
@@ -516,9 +573,15 @@
   </div>
 
   <script>
+    const ICON_CHECK = '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+    const ICON_X = '<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+    const ICON_MINUS = '<svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+
     const filename = decodeURIComponent(location.pathname.split('/solve/')[1] || 'variant_1.html');
     const storageKey = 'oge_answers_' + filename;
     let saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    let taskMeta = [];
+    let isChecked = false;
 
     document.getElementById('downloadLink').href = '/api/download/' + filename;
     document.getElementById('printLink').href = '/variants/' + filename;
@@ -543,10 +606,18 @@
         const val = (saved['q' + i] || '').trim();
         const filled = val.length > 0;
         if (filled) count++;
-        const numBtn = document.getElementById('bnum-' + i);
-        const card = document.getElementById('task-' + i);
-        if (numBtn) numBtn.classList.toggle('filled', filled);
-        if (card) card.classList.toggle('answered', filled);
+        if (!isChecked) {
+          const numBtn = document.getElementById('bnum-' + i);
+          const card = document.getElementById('task-' + i);
+          if (numBtn) {
+            numBtn.classList.remove('correct', 'wrong', 'empty');
+            numBtn.classList.toggle('filled', filled);
+          }
+          if (card) {
+            card.classList.remove('res-correct', 'res-wrong');
+            card.classList.toggle('answered', filled);
+          }
+        }
       }
       document.getElementById('progressText').textContent = `${count} / 19`;
     }
@@ -561,7 +632,110 @@
         const binp = document.getElementById('bans-' + num);
         if (binp) binp.value = val;
       }
+      if (isChecked) hideCheck();
       saveState();
+    }
+
+    function computeOgeGrade(total, geometry) {
+      if (geometry < 2) {
+        return { grade: 2, note: 'Не набран минимум по геометрии: нужно ≥ 2 баллов из заданий 15–19.' };
+      }
+      if (total < 8) {
+        return { grade: 2, note: 'Для оценки «3» нужно набрать минимум 8 баллов (из них ≥ 2 по геометрии).' };
+      }
+      if (total <= 14) {
+        return { grade: 3, note: 'Порог пройден. Для оценки «4» нужно от 15 баллов.' };
+      }
+      return { grade: 4, note: 'Отличный результат по Части 1. Для оценки «5» нужно ≥ 22 баллов с учётом Части 2.' };
+    }
+
+    async function runCheck() {
+      const topBtn = document.getElementById('topCheckBtn');
+      const sideBtn = document.getElementById('sideCheckBtn');
+      topBtn.disabled = true;
+      sideBtn.disabled = true;
+      sideBtn.textContent = 'Проверяю на ФИПИ…';
+
+      try {
+        const items = taskMeta.filter(m => m.num <= 19).map(m => ({
+          num: m.num,
+          guid: m.guid,
+          qkind: m.qkind,
+          cboxes: m.cboxes,
+          answer: (saved['q' + m.num] || '').trim(),
+        }));
+        const res = await fetch('/api/check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items }),
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Ошибка проверки');
+
+        isChecked = true;
+        let total = 0, algebra = 0, geometry = 0;
+        for (let n = 1; n <= 19; n++) {
+          const st = data.results[String(n)] || 'unknown';
+          const fb = document.getElementById('fb-' + n);
+          const taskEl = document.getElementById('task-' + n);
+          const bnum = document.getElementById('bnum-' + n);
+          if (!fb || !taskEl || !bnum) continue;
+
+          taskEl.classList.remove('answered', 'res-correct', 'res-wrong');
+          bnum.classList.remove('filled', 'correct', 'wrong', 'empty');
+
+          if (st === 'correct') {
+            total++;
+            if (n <= 14) algebra++; else geometry++;
+            taskEl.classList.add('res-correct');
+            bnum.classList.add('correct');
+            fb.className = 'feedback-badge show correct';
+            fb.innerHTML = `${ICON_CHECK} Верно`;
+          } else if (st === 'wrong') {
+            taskEl.classList.add('res-wrong');
+            bnum.classList.add('wrong');
+            fb.className = 'feedback-badge show wrong';
+            fb.innerHTML = `${ICON_X} Неверно`;
+          } else if (st === 'empty') {
+            bnum.classList.add('empty');
+            fb.className = 'feedback-badge show empty';
+            fb.innerHTML = `${ICON_MINUS} Нет ответа`;
+          } else {
+            fb.className = 'feedback-badge show empty';
+            fb.innerHTML = `${ICON_MINUS} Проверка недоступна (перегенерируйте вариант)`;
+          }
+        }
+
+        const gInfo = computeOgeGrade(total, geometry);
+        document.getElementById('resultCard').classList.add('visible');
+        document.getElementById('scoreTotal').textContent = `${total} / 19`;
+        document.getElementById('scoreAlg').textContent = `${algebra} / 14`;
+        document.getElementById('scoreGeom').textContent = `${geometry} / 5`;
+        document.getElementById('gradeNote').textContent = gInfo.note;
+        const pill = document.getElementById('gradePill');
+        pill.textContent = `Оценка: ${gInfo.grade}`;
+        pill.className = 'grade-pill ' + (gInfo.grade >= 3 ? 'pass' : 'fail');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (err) {
+        alert('Не удалось проверить ответы: ' + err.message);
+      } finally {
+        topBtn.disabled = false;
+        sideBtn.disabled = false;
+        sideBtn.textContent = 'Проверить ответы';
+      }
+    }
+
+    function hideCheck() {
+      isChecked = false;
+      document.getElementById('resultCard').classList.remove('visible');
+      for (let n = 1; n <= 19; n++) {
+        const fb = document.getElementById('fb-' + n);
+        if (fb) {
+          fb.className = 'feedback-badge';
+          fb.innerHTML = '';
+        }
+      }
+      updateBlankStatus();
     }
 
     async function init() {
@@ -605,6 +779,12 @@
 
       tasks.forEach((taskEl, idx) => {
         const num = idx + 1;
+        taskMeta.push({
+          num,
+          guid: taskEl.dataset.guid || '',
+          qkind: taskEl.dataset.qkind || 'ILI_STD_SHORT',
+          cboxes: parseInt(taskEl.dataset.cboxes || '3', 10),
+        });
         if (num === 20 && !part2Added) {
           part2Added = true;
           const b2 = document.createElement('div');
@@ -630,12 +810,14 @@
               <input class="answer-input" id="ans-${num}" type="text" value="${val}"
                 placeholder="Введите ответ"
                 oninput="setAnswer(${num}, this.value, 'card')">
+              <span class="feedback-badge" id="fb-${num}"></span>
             </div>`;
         } else {
           const noteVal = saved['note' + num] || '';
           inputBlock = `
             <textarea class="notes-area" placeholder="Черновик решения задания №${num}…"
-              oninput="saved['note${num}']=this.value; saveState();">${noteVal}</textarea>`;
+              oninput="saved['note${num}']=this.value; saveState();">${noteVal}</textarea>
+            <div class="part2-note">Задание с развёрнутым ответом (оценивается экспертом, 0–2 балла)</div>`;
         }
 
         card.innerHTML = `
@@ -696,7 +878,7 @@
         if (b) b.value = '';
       }
       document.querySelectorAll('.notes-area').forEach(t => t.value = '');
-      updateBlankStatus();
+      hideCheck();
     }
 
     // Exam timer (235 minutes = 14100 sec)
